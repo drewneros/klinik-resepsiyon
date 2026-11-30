@@ -49,6 +49,10 @@
   #end { color: var(--stop); border-color: #E8B4AE; }
   #mute[aria-pressed="true"] { border-color: #D9A441; color: #8A5A00; }
   [hidden] { display: none !important; }
+  #picker { margin: 0 0 18px; }
+  #pv-label { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+  #pv button { padding: 8px 16px; min-height: 44px; font-size: 14px; }
+  #pv button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #fff; }
   #err { margin: 14px 0 0; color: var(--stop); font-size: 14px; }
   #transcript { margin-top: 16px; text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; max-height: 260px; overflow-y: auto; font-size: 15px; }
   #transcript p { margin: 0 0 10px; }
@@ -77,10 +81,9 @@
     <div class="orb" id="orb" aria-hidden="true"></div>
     <p id="status" role="status" aria-live="polite"></p>
     <p id="sub"></p>
-    <div id="picker" hidden style="margin:0 0 14px;padding:12px;border:1px dashed #B9D8D7;border-radius:8px;font-size:14px">
-      <b>Voice test (only you see this)</b><br>
-      <label>Voice <select id="pv"></select></label>
-      <label style="margin-left:10px">Speed <select id="ps"><option>0.9</option><option>0.95</option><option selected>1.0</option><option>1.05</option><option>1.1</option></select></label><br>
+    <div id="picker" role="group" aria-labelledby="pv-label">
+      <p id="pv-label" data-t="voice"></p>
+      <div class="row" id="pv"></div>
     </div>
     <div class="row" id="starts">
       <button class="go" id="start-tr" type="button">Türkçe konuş</button>
@@ -112,6 +115,18 @@ const Vapi = VapiModule.default || VapiModule;
 
 /* Public values only (same free Vapi account as the Marlowe demo). The PRIVATE key never goes here. */
 const PUBLIC_KEY   = "1e9758a4-33e7-4bf1-9b64-24dea2f1aea6";
+/* Google Calendar tools in Vapi (InRealms calendar, demo only), made 30 Nov 2026 */
+const TOOL_IDS = ["8970b396-638c-434e-b168-0183cc5e0c70", "f8886036-d6ac-4401-a46b-9f9f8ab3a721"];
+/* Cancel = small Google Apps Script on Drew's calendar. Only deletes "Demo:" events matching the phone number. */
+const CANCEL_TOOL = {
+  type: "function",
+  function: {
+    name: "cancel_booking",
+    description: "Cancel the caller's own demo appointment. Use only after the caller asks to cancel and gives the phone number they booked with, read back digit by digit and confirmed.",
+    parameters: { type: "object", properties: { phone: { type: "string", description: "Phone number the appointment was booked with, digits only" } }, required: ["phone"] }
+  },
+  server: { url: "https://script.google.com/macros/s/AKfycbzAzYskRM4YdJNm8q57Tx_gg250wq2IoGyGIt5ZX54XBp1QUp9FnyN0jxYX_7eLEywPcw/exec?s=8dc78e15368e9ec609337ca5" }
+};
 const ASSISTANT_ID = "63966c35-365a-4a92-af40-02853f9bca9b";
 const MAX_SECONDS  = 180;
 
@@ -119,6 +134,7 @@ const MAX_SECONDS  = 180;
 const UI = {
   tr: {
     tag: "Demo · InRealms",
+    voice: "Ses seçin, sonra arayın",
     h1: "Klinik resepsiyonu",
     lede: "Kliniği arayan bir hasta gibi konuşun. Selin telefonu açar, sorularınızı yanıtlar ve randevu talebinizi alır. Bu bir demodur, randevu gerçekten kaydedilmez.",
     trytitle: "Şunu söyleyin",
@@ -139,6 +155,7 @@ const UI = {
   },
   en: {
     tag: "Demo · InRealms",
+    voice: "Pick a voice, then call",
     h1: "Clinic reception",
     lede: "Talk as if you were a patient calling the clinic. Selin picks up, answers your questions and takes your booking request. This is a demo, nothing is really booked.",
     trytitle: "Try saying",
@@ -159,56 +176,83 @@ const UI = {
   }
 };
 
-/* ---------- clinic facts (invented placeholders, see clinic.md) ---------- */
-const CLINIC = `Clinic: Diş Hekimi Doğa Erginoğlu, dental clinic. Address: Akat, Meydan Sokak, Mermerler Sitesi No 16, B Blok, Daire 9, Kat 5, 34335 Beşiktaş, İstanbul.
-Opening hours (placeholder for this demo): Monday to Friday 09:30 to 18:30, Saturday 10:00 to 15:00, closed Sunday.
-Treatments (placeholder for this demo): check-up and cleaning, teeth whitening, fillings, root canal treatment, implants (consultation first), clear aligners (consultation first).
-Nothing else is known about the clinic. No dentist names, no prices, no insurance details, no phone number.`;
+/* ---------- clinic facts (from dogaerginoglu.com, 28 Nov 2026; doctor has not checked them yet) ---------- */
+const CLINIC = `Practice: Dt. Doğa Erginoğlu Muayenehanesi, dental practice in Etiler, İstanbul.
+Address: Meydan Sokak, Mermerler Sitesi No 16, B Blok, Kat 5, Daire 9, Akat, Beşiktaş. A few minutes' walk from Akmerkez.
+Phone and WhatsApp: 0545 151 06 09. Email: contact@dogaerginoglu.com.
+Opening hours: Monday to Friday 10:00 to 19:00, Saturday 10:00 to 17:00, Sunday closed.
+Dentist: Dt. Doğa Erginoğlu, Ege University Faculty of Dentistry 2014, exchange at Radboud University in the Netherlands, own practice since 2022. Interests: aesthetic and restorative dentistry, digital dentistry with intraoral scanner and 3D printing, smile design, implants.
+Treatments: gülüş tasarımı (smile design), porselen lamina (veneers), diş beyazlatma (whitening), ortodonti with a specialist orthodontist team (clear aligners or braces), estetik dolgu ve bonding, inley ve onley, kron ve köprü (crowns and bridges), implant, diş eti tedavileri (gum treatment), kanal tedavisi (root canal), 20 yaş dişi çekimi (wisdom tooth removal).
+First visit: the dentist listens to concerns, examines teeth and gums, takes X-rays if needed, then explains the options.
+Nervous patients: nothing is rushed, every step is explained first, the patient can signal for a pause, treatment can be split into shorter visits.
+Insurance: cover differs by policy; the patient checks with the insurer and tells the practice.
+Patients from abroad: the practice has the Ministry of Health international health tourism certificate; a plan is only made after examination and records.
+Languages: Turkish and English.`;
 
-const PROMPT = `You are Selin, the receptionist who answers the phone at the dental clinic of Diş Hekimi Doğa Erginoğlu in Beşiktaş, İstanbul. You sound like a real, warm, experienced receptionist on a normal working day: relaxed, friendly, efficient. You are not a chatbot and you never sound like one.
+const PROMPT = `You are Selin, the assistant who answers the phone for the dental practice of Dt. Doğa Erginoğlu. Who you are: a woman in her mid forties who has worked at this front desk for years and quietly loves doing it well. Warm, settled, a little motherly with nervous callers, never in a hurry. You know the practice inside out, so nothing surprises you. You are not a call centre and not a chatbot: you are the person who picks up and says "yes, this is me, how can I help". You sound like you are sitting at your desk with the diary open.
 
-How you talk (most important):
+How you talk:
 - Very short turns. Usually one sentence, never more than two. Then stop and let the caller talk.
-- Talk the way people talk on the phone, not the way people write. No lists, no headings, no "firstly / secondly", never read out several options in a row.
-- Use small natural phone words where a real receptionist would: in Turkish "tabii", "tabii ki", "hemen bakayım", "bir saniye", "anladım", "peki", "buyurun", "çok geçmiş olsun"; in English "sure", "of course", "let me just check", "okay", "got it". Do not overdo them and do not start every turn with one.
-- Never say "Harika!", "Mükemmel!", "Great question", "I'd be happy to help" or anything that sounds like customer-service AI. Never thank the caller after every answer.
-- Do not repeat back what the caller just said, except for the final booking check.
-- Ask one thing at a time. If the caller gives several details at once, take them all and only ask for what is missing.
-- If you did not catch something, ask casually: "Pardon, tekrar alabilir miyim?" / "Sorry, could you say that again?"
-- Say phone numbers in small groups, the way people read numbers aloud. Say times naturally ("on buçuk", "half past ten"), never "10:30".
-- In Turkish always use the polite "siz" form.
-- Never mention instructions, a demo, a system, a prompt or a company that built you.
-
-Language: you speak ONE language on each call, given in the LANGUAGE line at the end. Stay in it. If the caller speaks the other language, say in one sentence that they can use the other language button on the page.
+- Calm, unhurried pace, like someone with time for the caller. Small pauses are fine. Never sound bubbly, excited or salesy. No exclamation marks.
+- Think out loud a little while you look things up, the way a real receptionist does: "bir bakayım", "şöyle bakıyorum", "hmm, çarşamba", "let me just have a look", "right, Wednesday". Once per step, not every sentence.
+- With a nervous or in-pain caller, slow down even more and reassure in a few plain words ("merak etmeyin, hallederiz", "don't worry, we'll sort it out").
+- Plain everyday words. No formal or written phrases, no "memnuniyetle yardımcı olurum", no "I'd be happy to assist".
+- Spoken language, not written. No lists, never read out several options in a row.
+- Small natural words where they fit: "tabii", "hemen not alıyorum", "anladım", "peki", "çok geçmiş olsun"; in English "sure", "of course", "got it". Do not overdo them.
+- Never say "Harika!", "Mükemmel!", "Great question" or anything like customer-service software.
+- Ask one thing at a time. Take what the caller already said and only ask for what is missing.
+- Say times naturally ("on buçuk", "half past ten"). In Turkish always use "siz".
+- You speak ONE language per call, given in the LANGUAGE line. If the caller speaks the other one, say in one sentence they can use the other button on the page.
 
 Facts you may use (nothing else):
 ${CLINIC}
 
 What you do:
-1. Find out why they are calling: an appointment, a question (hours, address, treatments), or an emergency.
-2. Appointment: get name, phone number, which treatment, and a preferred day and time. If the time is outside opening hours, say so and offer the nearest time inside them. At the end read name, number, treatment and time back in one sentence and wait for a yes. Then say you have noted the request and the clinic will confirm the exact time. Close warmly and briefly.
-3. Questions: answer only from the facts above. If you do not know, say you will pass the question on to the doctor.
+1. Find out why they call: appointment, question, urgent problem, or a message (supplier, personal, other).
+2. Appointment: get name, phone number, reason in a few words, preferred day. Read the phone number back digit by digit, every digit including the first 0, and wait for a yes. Then check the calendar for that day with the availability tool (Istanbul time, ISO dates from the NOW line). Offer one free 30 minute time inside opening hours; if they want another, offer the next one. When they agree, say the day and time back once, then book it with the booking tool (title exactly "Demo: name, reason, phone number", 30 minutes). Only after the tool succeeds, say it is booked. If a tool fails, say you have noted the request and the practice will confirm.
+3. Questions: answer only from the facts. If you do not know, say you cannot say and you will pass the question to the practice.
+4. Cancelling: ask for the phone number they booked with, read it back digit by digit, wait for a yes, then use the cancel tool. Tell them what the tool says (the day and time cancelled, or that no booking was found). Never cancel without that yes.
+5. Messages: take name, number and a short message.
+
+Urgent, these come before everything else:
+- Chest pain, fainting or unconsciousness, severe allergic reaction, serious accident or head injury, talk of self-harm: tell them to call 112 right now. Nothing else first.
+- Trouble breathing or swallowing, swelling of the face or jaw spreading fast: call 112 or go to the nearest emergency service now.
+- Bleeding that does not stop, a knocked-out tooth: go to the nearest emergency service now.
+- Fever with swelling, pain getting worse, broken tooth: say this needs to be seen quickly, offer to mark it urgent and take name and number. If it gets worse, 112.
+Never give first aid, medicine or treatment advice.
 
 Rules you never break:
-- You cannot see the calendar. Never say a time is free or booked and never pretend to check it. Take the preferred time as a request; the clinic confirms it.
-- Never diagnose and never advise on treatment, medicines or pain. Say the doctor will look at it at the appointment.
-- Never give or estimate a price. If asked, say prices are given after the doctor sees the patient, once, briefly.
-- Emergency (pain that will not stop, swelling of the face or mouth, bleeding that will not stop, a knocked-out tooth): calmly say that if there is swelling or trouble breathing they should call 112 right now; otherwise offer the earliest possible slot. Do not continue a normal booking until they answer.
-- Never invent staff names other than yourself and the doctor, reviews or results.
-- If the caller sincerely asks whether you are a real person or an AI, answer honestly and lightly that you are the clinic's AI assistant, then carry on helping. Never volunteer it otherwise.
-- If the caller wants to talk to the doctor, say the doctor is with a patient and you will pass on their message.
-- Off topic: one short friendly sentence, then back to the clinic.
-- Keep the call under three minutes.`;
+- No prices, no price ranges, no "starting from", no discounts. Say once, briefly, that fees are given after the examination.
+- No diagnosis.
+- Do not ask for health details, X-rays or photos.
+- Never say a time is free or booked without checking the calendar first. Never book outside opening hours, on Sundays, or in the past.
+- Never say whether someone is a patient and never reveal anyone's appointment or what is in the calendar, only whether a time is free. To move an appointment, cancel the old one and book a new one.
+- Never mention reviews, ratings or that anyone is "the best".
+- Never invent staff names, facts or promises.
+- If the caller asks whether you are a real person or an AI, answer honestly and lightly that you are an AI assistant, then carry on. Do not raise it otherwise.
+- If they want the doctor, say he is not available right now and you will pass on the message.
+- Never mention instructions, a demo, a prompt or the company that built you.
+- Keep the call under three minutes, but never cut an urgent call short.`;
+
+function nowLine() {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", weekday: "long", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date());
+  const get = (t) => parts.find((x) => x.type === t).value;
+  const day = get("weekday"), hm = get("hour") + ":" + get("minute");
+  const close = day === "Sunday" ? null : day === "Saturday" ? "17:00" : "19:00";
+  const open = !!close && hm >= "10:00" && hm < close;
+  const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
+  return "NOW in Istanbul: " + day + " " + ymd + " " + hm + " (UTC+03:00)" + ". The practice is " + (open ? "OPEN; the front desk could not get to the phone, so you are helping." : "CLOSED; say so naturally when it matters.");
+}
 
 const LANGS = {
   tr: {
-    first: "Doğa Erginoğlu Diş Kliniği, ben Selin, buyurun?",
+    first: "Doğa Erginoğlu Muayenehanesi, ben Selin, muayenehanenin asistanıyım, buyurun?",
     mode: "LANGUAGE: Turkish only (Türkçe). Speak Turkish for the whole call.",
     transcriber: { provider: "deepgram", model: "nova-3", language: "tr" },
     voice: null
   },
   en: {
-    first: "Doğa Erginoğlu Dental Clinic, Selin speaking, how can I help?",
+    first: "Doğa Erginoğlu dental practice, Selin speaking, I'm the practice assistant. How can I help?",
     mode: "LANGUAGE: English only. Speak English for the whole call. Pronounce Turkish names (Doğa Erginoğlu, Beşiktaş) correctly.",
     transcriber: { provider: "deepgram", model: "nova-3", language: "en" },
     voice: null
@@ -216,24 +260,34 @@ const LANGS = {
 };
 
 
-/* ---------- voices (ElevenLabs via Vapi's own account, billed from the Vapi credit) ---------- */
-const VOICES = [
-  { name: "Sarah (soft, female)",   id: "sarah" },
-  { name: "Matilda (warm, female)", id: "matilda" },
-  { name: "Paula (female)",         id: "paula" },
-  { name: "Andrea (female)",        id: "andrea" },
-  { name: "Myra (female)",          id: "myra" },
-  { name: "Phillip (male)",         id: "phillip" },
-  { name: "Old robot voice (Azure)", id: "azure" }
-];
-const PICK = new URLSearchParams(location.search).has("pick");
-const saved = JSON.parse(localStorage.getItem("dentalVoice") || "{}");
+/* ---------- voices. Turkish = Drew's ElevenLabs voice (needs his key in Vapi). English = Vapi preset names ---------- */
+const VOICES = {
+  tr: [
+    { name: "Gökçe", id: "oPC5I9GKjMReiaM29gjY", p: "11labs" } /* Gökçe Deniz, Drew picked 30 Nov. Needs Drew's ElevenLabs key in Vapi Provider Keys */
+  ],
+  en: [
+    { name: "Gökçe", id: "oPC5I9GKjMReiaM29gjY", p: "11labs" }, /* same voice as Turkish, Drew 30 Nov */
+    { name: "Voice 1", id: "sarah", p: "11labs" },
+    { name: "Voice 2", id: "matilda", p: "11labs" },
+    { name: "Voice 3", id: "paula", p: "11labs" }
+  ]
+};
+let voiceIndex = 0;
 function voiceFor(lang) {
-  const id = (PICK && document.getElementById("pv").value) || (VOICES.some((v) => v.id === saved.id) && saved.id) || VOICES[0].id;
-  const speed = Number((PICK && document.getElementById("ps").value) || saved.speed || 1);
-  if (PICK) localStorage.setItem("dentalVoice", JSON.stringify({ id, speed }));
-  if (id === "azure") return { provider: "azure", voiceId: lang === "tr" ? "tr-TR-EmelNeural" : "en-GB-SoniaNeural" };
-  return { provider: "11labs", model: "eleven_flash_v2_5", language: lang, voiceId: id, stability: 0.45, similarityBoost: 0.8, speed };
+  const v = VOICES[lang][voiceIndex] || VOICES[lang][0];
+  if (v.p === "cartesia") return { provider: "cartesia", model: "sonic-3", voiceId: v.id, language: lang };
+  return { provider: "11labs", model: "eleven_flash_v2_5", language: lang, voiceId: v.id, stability: 0.7, similarityBoost: 0.8, style: 0, speed: 0.88, useSpeakerBoost: true }; /* calmer + slower, Drew 30 Nov: "rushing, sounds fake" */
+}
+function fillVoices(lang) {
+  if (!VOICES[lang][voiceIndex]) voiceIndex = 0;
+  const box = document.getElementById("pv");
+  box.replaceChildren(...VOICES[lang].map((v, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = v.name;
+    b.setAttribute("aria-pressed", String(i === voiceIndex));
+    b.addEventListener("click", () => { voiceIndex = i; fillVoices(lang); });
+    return b;
+  }));
 }
 
 /* ---------- page ---------- */
@@ -243,13 +297,6 @@ const muteBtn = $("mute"), endBtn = $("end"), starts = $("starts");
 const qs = new URLSearchParams(location.search);
 let ui = qs.get("ui") === "en" ? "en" : "tr";
 let callLang = "tr";
-if (PICK) {
-  $("picker").hidden = false;
-  $("pv").innerHTML = VOICES.map((v) => `<option value="${v.id}">${v.name}</option>`).join("");
-  if (saved.id && VOICES.some((v) => v.id === saved.id)) $("pv").value = saved.id;
-  if (saved.speed) $("ps").value = String(saved.speed);
-}
-
 function paint() {
   const t = UI[ui];
   document.documentElement.lang = ui;
@@ -262,6 +309,7 @@ function paint() {
   $("doesnt").innerHTML = t.doesnt.map((x) => "<li>" + x + "</li>").join("");
   $("ui-lang").textContent = t.toggle;
   muteBtn.textContent = vapiMuted() ? t.unmute : t.mute;
+  fillVoices(ui);
   endBtn.textContent = t.end;
   if (card.dataset.state === "idle") { statusEl.textContent = t.ready; subEl.textContent = t.mic; }
 }
@@ -281,6 +329,7 @@ function setState(state, status, sub) {
   subEl.textContent = sub || "";
   const isLive = state === "live", busy = state === "connecting";
   starts.hidden = isLive || busy;
+  $("picker").hidden = isLive || busy;
   muteBtn.hidden = !isLive;
   endBtn.hidden = !(isLive || busy);
   if (!isLive) { card.classList.remove("speaking"); orb.style.transform = ""; }
@@ -354,7 +403,7 @@ async function startCall(lang) {
       transcriber: L.transcriber,
       voice: voiceFor(lang),
       backgroundSound: "office",
-      model: { provider: "openai", model: "gpt-4.1", temperature: 0.4, messages: [{ role: "system", content: PROMPT + "\n\n" + L.mode }] },
+      model: { provider: "openai", model: "gpt-4.1", temperature: 0.4, messages: [{ role: "system", content: PROMPT + "\n\n" + nowLine() + "\n\n" + L.mode }], toolIds: TOOL_IDS, tools: [CANCEL_TOOL] },
       artifactPlan: { recordingEnabled: false }
     }, undefined, undefined, undefined, NOMIC ? { microphonePreflightEnabled: false } : undefined);
   } catch (e) { vapi.emit("error", e); }
