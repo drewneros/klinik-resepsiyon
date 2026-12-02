@@ -278,7 +278,7 @@ let voiceIndex = 0;
 function voiceFor(lang) {
   const v = VOICES[lang][voiceIndex] || VOICES[lang][0];
   if (v.p === "cartesia") return { provider: "cartesia", model: "sonic-3", voiceId: v.id, language: lang };
-  return { provider: "11labs", model: "eleven_flash_v2_5", language: lang, voiceId: v.id, stability: 0.7, similarityBoost: 0.8, style: 0, speed: 0.88, useSpeakerBoost: true }; /* calmer + slower, Drew 30 Nov: "rushing, sounds fake" */
+  return { provider: "11labs", model: "eleven_turbo_v2_5", language: lang, voiceId: v.id, stability: 0.45, similarityBoost: 0.8, style: 0.15, speed: 0.95, useSpeakerBoost: true }; /* calmer + slower, Drew 30 Nov: "rushing, sounds fake" */
 }
 function fillVoices(lang) {
   if (!VOICES[lang][voiceIndex]) voiceIndex = 0;
