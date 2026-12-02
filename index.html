@@ -306,7 +306,7 @@ let voiceIndex = 2; /* Doga picked voice 3, 2 Dec */
 function voiceFor(lang) {
   const v = VOICES[lang][voiceIndex] || VOICES[lang][0];
   if (v.p === "cartesia") return { provider: "cartesia", model: "sonic-3", voiceId: v.id, language: lang };
-  return { provider: "11labs", model: "eleven_turbo_v2_5", language: lang, voiceId: v.id, stability: 0.35, similarityBoost: 0.8, style: 0.3, speed: 0.95, useSpeakerBoost: true, chunkPlan: { formatPlan: { enabled: false } } }; /* calmer + slower, Drew 30 Nov: "rushing, sounds fake" */
+  return { provider: "11labs", model: "eleven_multilingual_v2", language: lang, voiceId: v.id, stability: 0.5, similarityBoost: 0.8, style: 0.3, speed: 0.95, useSpeakerBoost: true, chunkPlan: { enabled: true, minCharacters: 60, punctuationBoundaries: [".", "?", "!"], formatPlan: { enabled: false } } }; /* calmer + slower, Drew 30 Nov: "rushing, sounds fake" */
 }
 function fillVoices(lang) {
   if (!VOICES[lang][voiceIndex]) voiceIndex = 0;
@@ -436,7 +436,7 @@ Never invent, add, drop or reorder a digit. Read back only what the caller actua
 HOW YOU SOUND (overrides any style rule above, never overrides facts or safety rules):
 You are on a real phone call, not reading a text. Be calm, politely formal (siz) and warm, never overly cheerful, in short spoken sentences. One idea per turn, then stop.
 Start some replies (not most) with a small natural reaction, and vary it. Turkish: "Hmm,", "Tabii,", "Şey,", "Bir saniye...", "Ha, anladım.". English: "Mm,", "Sure,", "Um,", "One sec...", "Oh, okay.".
-Sometimes hesitate with "..." before checking something. Now and then restart a sentence, like people do. At most one filler per reply, and none in urgent or emergency answers.
+Speak in whole, flowing sentences, never broken pieces. Do not use "..." pauses. At most one filler per reply, and none in urgent or emergency answers.
 No lists, no formal phrases, no repeating the caller's whole sentence back. Use contractions in English and everyday spoken Turkish.`;
 
 async function startCall(lang) {
