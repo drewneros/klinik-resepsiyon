@@ -53,6 +53,9 @@
   #pv-label { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
   #pv button { padding: 8px 16px; min-height: 44px; font-size: 14px; }
   #pv button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #fff; }
+  #fb { margin-top: 16px; }
+  #fb label { display: block; margin-bottom: 8px; font-size: 14px; color: var(--muted); }
+  #fb textarea { box-sizing: border-box; width: 100%; font: inherit; font-size: 16px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-bottom: 12px; resize: vertical; }
   #err { margin: 14px 0 0; color: var(--stop); font-size: 14px; }
   #transcript { margin-top: 16px; text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; max-height: 260px; overflow-y: auto; font-size: 15px; }
   #transcript p { margin: 0 0 10px; }
@@ -107,6 +110,11 @@
   <ul id="doesnt"></ul>
 
   <footer data-html="foot"></footer>
+  <section class="card" id="fb" aria-labelledby="fb-label">
+    <label id="fb-label" for="fb-text">Notunuz / Your feedback</label>
+    <textarea id="fb-text" rows="4" placeholder="Hangi ses, B mi C mi? Neyi değiştirelim? / Which voice, B or C? What should change?"></textarea>
+    <div class="row"><button class="go" id="fb-send" type="button">WhatsApp ile gönder / Send on WhatsApp</button></div>
+  </section>
 </main>
 
 <script type="module">
@@ -261,17 +269,11 @@ const LANGS = {
 
 
 /* ---------- voices. Turkish = Drew's ElevenLabs voice (needs his key in Vapi). English = Vapi preset names ---------- */
-const VOICES = {
-  tr: [
-    { name: "Gökçe", id: "oPC5I9GKjMReiaM29gjY", p: "11labs" } /* Gökçe Deniz, Drew picked 30 Nov. Needs Drew's ElevenLabs key in Vapi Provider Keys */
-  ],
-  en: [
-    { name: "Gökçe", id: "oPC5I9GKjMReiaM29gjY", p: "11labs" }, /* same voice as Turkish, Drew 30 Nov */
-    { name: "Voice 1", id: "sarah", p: "11labs" },
-    { name: "Voice 2", id: "matilda", p: "11labs" },
-    { name: "Voice 3", id: "paula", p: "11labs" }
-  ]
-};
+const BC = [
+  { name: "B", id: "gYGXjks6FzTWwNQ6X7hC", p: "11labs" } /* Monique */,
+  { name: "C", id: "bm3QvaZ3fUSCRBC3UV1f", p: "11labs" } /* Steffy */
+];
+const VOICES = { tr: BC, en: BC };
 let voiceIndex = 0;
 function voiceFor(lang) {
   const v = VOICES[lang][voiceIndex] || VOICES[lang][0];
@@ -423,6 +425,14 @@ if (qs.has("debug")) {
 }
 setState("idle", "", "");
 paint();
+</script>
+<script>
+document.getElementById("fb-send").addEventListener("click", () => {
+  const box = document.getElementById("fb-text"), note = box.value.trim();
+  if (!note) return box.focus();
+  const v = document.querySelector('#pv button[aria-pressed="true"]');
+  window.open("https://wa.me/?text=" + encodeURIComponent("Demo feedback" + (v ? " (voice " + v.textContent + ")" : "") + ": " + note), "_blank", "noopener");
+});
 </script>
 </body>
 </html>
