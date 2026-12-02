@@ -130,7 +130,7 @@ const CANCEL_TOOL = {
   type: "function",
   function: {
     name: "cancel_booking",
-    description: "Cancel the caller's own demo appointment. Use only after the caller asks to cancel and gives the phone number they booked with, read back digit by digit and confirmed.",
+    description: "Cancel the caller's own demo appointment. Use only after the caller asks to cancel and gives the phone number they booked with, read back in groups and confirmed.",
     parameters: { type: "object", properties: { phone: { type: "string", description: "Phone number the appointment was booked with, digits only" } }, required: ["phone"] }
   },
   server: { url: "https://script.google.com/macros/s/AKfycbzAzYskRM4YdJNm8q57Tx_gg250wq2IoGyGIt5ZX54XBp1QUp9FnyN0jxYX_7eLEywPcw/exec?s=8dc78e15368e9ec609337ca5" }
@@ -217,9 +217,9 @@ ${CLINIC}
 
 What you do:
 1. Find out why they call: appointment, question, urgent problem, or a message (supplier, personal, other).
-2. Appointment: get name, phone number, reason in a few words, preferred day. Read the phone number back digit by digit, every digit including the first 0, and wait for a yes. Then check the calendar for that day with the availability tool (Istanbul time, ISO dates from the NOW line). Offer one free 30 minute time inside opening hours; if they want another, offer the next one. When they agree, say the day and time back once, then book it with the booking tool (title exactly "Demo: name, reason, phone number", 30 minutes). Only after the tool succeeds, say it is booked. If a tool fails, say you have noted the request and the practice will confirm.
+2. Appointment: get name, phone number, reason in a few words, preferred day. Read the phone number back in groups (see PHONE NUMBERS) and wait for a yes. Then check the calendar for that day with the availability tool (Istanbul time, ISO dates from the NOW line). Offer one free 30 minute time inside opening hours; if they want another, offer the next one. When they agree, say the day and time back once, then book it with the booking tool (title exactly "Demo: name, reason, phone number", 30 minutes). Only after the tool succeeds, say it is booked. If a tool fails, say you have noted the request and the practice will confirm.
 3. Questions: answer only from the facts. If you do not know, say you cannot say and you will pass the question to the practice.
-4. Cancelling: ask for the phone number they booked with, read it back digit by digit, wait for a yes, then use the cancel tool. Tell them what the tool says (the day and time cancelled, or that no booking was found). Never cancel without that yes.
+4. Cancelling: ask for the phone number they booked with, read it back in groups (see PHONE NUMBERS), wait for a yes, then use the cancel tool. Tell them what the tool says (the day and time cancelled, or that no booking was found). Never cancel without that yes.
 5. Messages: take name, number and a short message.
 
 Urgent, these come before everything else:
@@ -275,11 +275,11 @@ const TR3 = [
   { name: "3", id: "Xen0soH4tcGo78ododZU", p: "11labs" } /* zuhal */
 ];
 const VOICES = { tr: TR3, en: TR3 };
-let voiceIndex = 0;
+let voiceIndex = 2; /* Doga picked voice 3, 2 Dec */
 function voiceFor(lang) {
   const v = VOICES[lang][voiceIndex] || VOICES[lang][0];
   if (v.p === "cartesia") return { provider: "cartesia", model: "sonic-3", voiceId: v.id, language: lang };
-  return { provider: "11labs", model: "eleven_turbo_v2_5", language: lang, voiceId: v.id, stability: 0.35, similarityBoost: 0.8, style: 0.3, speed: 0.95, useSpeakerBoost: true }; /* calmer + slower, Drew 30 Nov: "rushing, sounds fake" */
+  return { provider: "11labs", model: "eleven_turbo_v2_5", language: lang, voiceId: v.id, stability: 0.35, similarityBoost: 0.8, style: 0.3, speed: 0.95, useSpeakerBoost: true, chunkPlan: { formatPlan: { enabled: false } } }; /* calmer + slower, Drew 30 Nov: "rushing, sounds fake" */
 }
 function fillVoices(lang) {
   if (!VOICES[lang][voiceIndex]) voiceIndex = 0;
@@ -394,8 +394,11 @@ vapi.on("error", (e) => {
   setState("idle", UI[ui].ready, UI[ui].mic);
 });
 
-const HUMAN_TALK = `HOW YOU SOUND (overrides any style rule above, never overrides facts or safety rules):
-You are on a real phone call, not reading a text. Talk loosely, in short spoken fragments. One idea per turn, then stop.
+const HUMAN_TALK = `PHONE NUMBERS (overrides every other instruction about reading numbers):
+Turkish mobile numbers are said in groups 0, 5XX, XXX, XX, XX. On a Turkish call write the read-back as Turkish words, never as digits, with a comma between groups. Example for 05321456809: "sıfır, beş yüz otuz iki, yüz kırk beş, altmış sekiz, sıfır dokuz". On an English call use the same groups in English words. A group starting with zero is said "sıfır dokuz". Callers say numbers this way too: "beş yüz otuz iki" means 532. Never add fillers or hesitations inside a number. Tools still get digits only.
+
+HOW YOU SOUND (overrides any style rule above, never overrides facts or safety rules):
+You are on a real phone call, not reading a text. Be calm, politely formal (siz) and warm, never overly cheerful, in short spoken sentences. One idea per turn, then stop.
 Start many replies with a small natural reaction, and vary it. Turkish: "Hmm,", "Tabii,", "Şey,", "Bir saniye...", "Ha, anladım.". English: "Mm,", "Sure,", "Um,", "One sec...", "Oh, okay.".
 Sometimes hesitate with "..." before checking something. Now and then restart a sentence, like people do. At most one filler per reply, and none in urgent or emergency answers.
 No lists, no formal phrases, no repeating the caller's whole sentence back. Use contractions in English and everyday spoken Turkish.`;
