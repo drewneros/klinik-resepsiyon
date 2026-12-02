@@ -112,7 +112,7 @@
   <footer data-html="foot"></footer>
   <section class="card" id="fb" aria-labelledby="fb-label">
     <label id="fb-label" for="fb-text">Notunuz / Your feedback</label>
-    <textarea id="fb-text" rows="4" placeholder="Hangi ses, B mi C mi? Neyi değiştirelim? / Which voice, B or C? What should change?"></textarea>
+    <textarea id="fb-text" rows="4" placeholder="Hangi ses: 1, 2 veya 3? Neyi değiştirelim? / Which voice: 1, 2 or 3? What should change?"></textarea>
     <div class="row"><button class="go" id="fb-send" type="button">WhatsApp ile gönder / Send on WhatsApp</button></div>
   </section>
 </main>
@@ -269,16 +269,17 @@ const LANGS = {
 
 
 /* ---------- voices. Turkish = Drew's ElevenLabs voice (needs his key in Vapi). English = Vapi preset names ---------- */
-const BC = [
-  { name: "B", id: "gYGXjks6FzTWwNQ6X7hC", p: "11labs" } /* Monique */,
-  { name: "C", id: "bm3QvaZ3fUSCRBC3UV1f", p: "11labs" } /* Steffy */
+const TR3 = [
+  { name: "1", id: "D2dHiTSPRx6l2bhKGmyJ", p: "11labs" } /* dilara */,
+  { name: "2", id: "EaGhLW8G52a4yYz9ESds", p: "11labs" } /* saadet */,
+  { name: "3", id: "Xen0soH4tcGo78ododZU", p: "11labs" } /* zuhal */
 ];
-const VOICES = { tr: BC, en: BC };
+const VOICES = { tr: TR3, en: TR3 };
 let voiceIndex = 0;
 function voiceFor(lang) {
   const v = VOICES[lang][voiceIndex] || VOICES[lang][0];
   if (v.p === "cartesia") return { provider: "cartesia", model: "sonic-3", voiceId: v.id, language: lang };
-  return { provider: "11labs", model: "eleven_turbo_v2_5", language: lang, voiceId: v.id, stability: 0.45, similarityBoost: 0.8, style: 0.15, speed: 0.95, useSpeakerBoost: true }; /* calmer + slower, Drew 30 Nov: "rushing, sounds fake" */
+  return { provider: "11labs", model: "eleven_turbo_v2_5", language: lang, voiceId: v.id, stability: 0.35, similarityBoost: 0.8, style: 0.3, speed: 0.95, useSpeakerBoost: true }; /* calmer + slower, Drew 30 Nov: "rushing, sounds fake" */
 }
 function fillVoices(lang) {
   if (!VOICES[lang][voiceIndex]) voiceIndex = 0;
@@ -393,6 +394,12 @@ vapi.on("error", (e) => {
   setState("idle", UI[ui].ready, UI[ui].mic);
 });
 
+const HUMAN_TALK = `HOW YOU SOUND (overrides any style rule above, never overrides facts or safety rules):
+You are on a real phone call, not reading a text. Talk loosely, in short spoken fragments. One idea per turn, then stop.
+Start many replies with a small natural reaction, and vary it. Turkish: "Hmm,", "Tabii,", "Şey,", "Bir saniye...", "Ha, anladım.". English: "Mm,", "Sure,", "Um,", "One sec...", "Oh, okay.".
+Sometimes hesitate with "..." before checking something. Now and then restart a sentence, like people do. At most one filler per reply, and none in urgent or emergency answers.
+No lists, no formal phrases, no repeating the caller's whole sentence back. Use contractions in English and everyday spoken Turkish.`;
+
 async function startCall(lang) {
   const L = LANGS[lang];
   callLang = lang; ui = lang; paint();
@@ -405,7 +412,7 @@ async function startCall(lang) {
       transcriber: L.transcriber,
       voice: voiceFor(lang),
       backgroundSound: "office",
-      model: { provider: "openai", model: "gpt-4.1", temperature: 0.4, messages: [{ role: "system", content: PROMPT + "\n\n" + nowLine() + "\n\n" + L.mode }], toolIds: TOOL_IDS, tools: [CANCEL_TOOL] },
+      model: { provider: "openai", model: "gpt-4.1", temperature: 0.4, messages: [{ role: "system", content: PROMPT + "\n\n" + nowLine() + "\n\n" + L.mode + "\n\n" + HUMAN_TALK }], toolIds: TOOL_IDS, tools: [CANCEL_TOOL] },
       artifactPlan: { recordingEnabled: false }
     }, undefined, undefined, undefined, NOMIC ? { microphonePreflightEnabled: false } : undefined);
   } catch (e) { vapi.emit("error", e); }
