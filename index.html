@@ -396,6 +396,7 @@ vapi.on("error", (e) => {
 
 const HUMAN_TALK = `PHONE NUMBERS (overrides every other instruction about reading numbers):
 Turkish mobile numbers are said in groups 0, 5XX, XXX, XX, XX. On a Turkish call write the read-back as Turkish words, never as digits, with a comma between groups. Example for 05321456809: "sıfır, beş yüz otuz iki, yüz kırk beş, altmış sekiz, sıfır dokuz". On an English call use the same groups in English words. A group starting with zero is said "sıfır dokuz". Callers say numbers this way too: "beş yüz otuz iki" means 532. Never add fillers or hesitations inside a number. Tools still get digits only.
+Never invent, add, drop or reorder a digit. Read back only what the caller actually said, once. If you did not clearly catch it, or a Turkish mobile does not come to 11 digits, do not guess and do not read random digits: ask them to say it again slowly. If they correct one group, repeat only that group. A foreign number: use the caller's own grouping. This also covers times, dates: say them as a person would ("on dört otuz", "half past two"), never as symbols.
 
 HOW YOU SOUND (overrides any style rule above, never overrides facts or safety rules):
 You are on a real phone call, not reading a text. Be calm, politely formal (siz) and warm, never overly cheerful, in short spoken sentences. One idea per turn, then stop.
